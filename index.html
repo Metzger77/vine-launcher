@@ -368,7 +368,7 @@
   </noscript>
 
   <!-- Always-visible side badge pinned to right edge -->
-  <a href="https://www.amazon.com/vine/resources#vh-monitor" class="floating-edge-link" target="_blank">📖 Help Monitor</a>
+  <a href="https://www.amazon.com/vine/resources#vh-monitor" class="floating-edge-link">📖 Help Monitor</a>
 
   <!-- Sticky Header Controls -->
   <div class="sticky-header">
@@ -379,21 +379,21 @@
       <option value="random">Random (4–10s)</option>
     </select>
 
-    <button id="launchAllBtn" class="btn-primary" onclick="launchAll(this)">Launch All Links</button>
+    <button id="launchAllBtn" class="btn-primary" onclick="launchAll(this)" title="Open all searches in separate tabs">Launch All Links</button>
     <button id="stopLaunchingBtn" onclick="stopLaunching()" disabled>🛑 Stop</button>
-    <button id="creatorsListBtn" class="btn-primary" onclick="launchCreatorsList(this)">Creators List</button>
+    <button id="creatorsListBtn" class="btn-primary" onclick="launchCreatorsList(this)" title="Open the Creators List in separate tabs">Creators List</button>
 
-    <a href="https://www.amazon.com/vine/vine-items?queue=potluck" class="queue-link" target="_blank">RFY</a>
-    <a href="https://www.amazon.com/vine/vine-items?queue=last_chance" class="queue-link" target="_blank">AFA</a>
-    <a href="https://www.amazon.com/vine/vine-items?queue=encore" class="queue-link" target="_blank">AI</a>
-    <a href="https://www.amazon.com/vine/resources#vh-monitor" class="queue-link" target="_blank">📖 Help Monitor</a>
+    <a href="https://www.amazon.com/vine/vine-items?queue=potluck" class="queue-link">RFY</a>
+    <a href="https://www.amazon.com/vine/vine-items?queue=last_chance" class="queue-link">AFA</a>
+    <a href="https://www.amazon.com/vine/vine-items?queue=encore" class="queue-link">AI</a>
+    <a href="https://www.amazon.com/vine/resources#vh-monitor" class="queue-link">📖 Help Monitor</a>
 
     <div id="progressBadge">Launching 0 / 0</div>
   </div>
 
   <div class="main-container">
     <h1>Amazon Vine Link Launcher</h1>
-    <p class="subtitle">Select your desired delay, then launch links by category or search term.</p>
+    <p class="subtitle">Click a search to open it in this tab. Use your browser’s Back button to return. Bulk launch buttons open separate tabs.</p>
 
     <!-- Search Controls -->
     <div class="search-container">
@@ -417,13 +417,13 @@
     <div class="deal-sites-container">
       <h2>🔗 More Deal Sites</h2>
       <div class="deal-site-links">
-        <a href="https://www.jungle.deals/" target="_blank">Jungle.Deals</a>
-        <a href="https://www.dealsea.com/" target="_blank">Dealsea.com</a>
-        <a href="https://slickdeals.net/" target="_blank">Slickdeals</a>
-        <a href="https://www.dealnews.com/" target="_blank">DealNews</a>
-        <a href="https://www.woot.com/" target="_blank">Woot!</a>
-        <a href="https://www.bradsdeals.com/" target="_blank">Brad's Deals</a>
-        <a href="https://clarkdeals.com/" target="_blank">ClarkDeals</a>
+        <a href="https://www.jungle.deals/">Jungle.Deals</a>
+        <a href="https://www.dealsea.com/">Dealsea.com</a>
+        <a href="https://slickdeals.net/">Slickdeals</a>
+        <a href="https://www.dealnews.com/">DealNews</a>
+        <a href="https://www.woot.com/">Woot!</a>
+        <a href="https://www.bradsdeals.com/">Brad's Deals</a>
+        <a href="https://clarkdeals.com/">ClarkDeals</a>
       </div>
     </div>
   </div>
@@ -470,7 +470,7 @@
       const term = document.getElementById('searchBox').value.trim();
       if (!term) return showInfoMessage("Please enter a search term.", 2000);
       const encoded = encodeURIComponent(term);
-      window.open(`https://www.amazon.com/vine/vine-items?search=${encoded}`, '_blank');
+      window.location.assign(`https://www.amazon.com/vine/vine-items?search=${encoded}`);
       showInfoMessage(`Searching Amazon Vine for "${term}"...`);
     }
 
@@ -587,6 +587,9 @@
       ],
       "🚗 Automotive & Powersports": [
         ["Camry 2011","Camry%202011"],
+        ["RAV4 2018","RAV4%202018"],
+        ["RAV4 2016","RAV4%202016"],
+        ["RAV4","RAV4"],
         ["CR-V 2026","CR-V%202026"],
         ["CRV 2026","CRV%202026"],
         ["CR-V 2007","CR-V%202007"],
@@ -669,6 +672,9 @@
 
     const creatorsListItems = [
       ["Camry 2011","Camry%202011"],
+        ["RAV4 2018","RAV4%202018"],
+        ["RAV4 2016","RAV4%202016"],
+        ["RAV4","RAV4"],
       ["CR-V 2026","CR-V%202026"],
       ["CRV 2026","CRV%202026"],
       ["CR-V 2007","CR-V%202007"],
@@ -709,6 +715,7 @@
 
       const launchBtn = document.createElement('button');
       launchBtn.className = 'cat-launch-btn';
+      launchBtn.title = 'Open this category in separate tabs';
       launchBtn.textContent = `🚀 Launch (${items.length})`;
       launchBtn.onclick = (e) => {
         e.stopPropagation();
@@ -730,9 +737,7 @@
 
       items.forEach(([lbl, slug]) => {
         const a = document.createElement('a');
-        a.href = `https://www.amazon.com/vine/vine-items?search=${slug}`;
-        a.target = '_blank';
-        a.className = 'link-item';
+        a.href = `https://www.amazon.com/vine/vine-items?search=${slug}`;        a.className = 'link-item';
         a.textContent = lbl;
         linksDiv.appendChild(a);
       });
