@@ -106,7 +106,7 @@
       color: #ffffff;
     }
 
-    /* Floating Edge Button pinned to screen side */
+    /* Legacy floating edge styling (side link removed) */
     .floating-edge-link {
       position: fixed;
       right: 0;
@@ -359,6 +359,9 @@
       .floating-edge-link { font-size: 0.8rem; padding: 8px 10px; }
     }
     [hidden] { display: none !important; }
+    .bulk-panel summary { cursor: pointer; font-weight: 600; color: var(--accent-orange); }
+    .bulk-panel[open] summary { margin-bottom: 12px; }
+    .bulk-panel select { padding: 8px 10px; border: 1px solid #536b81; border-radius: 6px; background: #19222d; color: white; }
     .quick-panel { background: var(--card-bg); border: 1px solid #2e3e52; border-radius: 10px; padding: 12px 16px; margin: 12px 0; text-align: left; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
     .panel-header h2 { color: var(--accent-orange); font-size: 1.08rem; margin: 0; }
@@ -411,21 +414,10 @@
     <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PHVHKCDP" height="0" width="0" style="display:none;visibility:hidden"></iframe>
   </noscript>
 
-  <!-- Always-visible side badge pinned to right edge -->
-  <a href="https://www.amazon.com/vine/resources#vh-monitor" class="floating-edge-link">📖 Help Monitor</a>
-
   <!-- Sticky Header Controls -->
   <div class="sticky-header">
-    <select id="delay">
-      <option value="5000">5s Delay</option>
-      <option value="7000" selected>7s Delay</option>
-      <option value="10000">10s Delay</option>
-      <option value="random">Random (4–10s)</option>
-    </select>
+    <button id="stopLaunchingBtn" onclick="stopLaunching()" disabled hidden>🛑 Stop</button>
 
-    <button id="launchAllBtn" class="btn-primary" onclick="launchAll(this)" title="Open all searches in separate tabs">Launch All Links</button>
-    <button id="stopLaunchingBtn" onclick="stopLaunching()" disabled>🛑 Stop</button>
-    <button id="creatorsListBtn" class="btn-primary" onclick="launchCreatorsList(this)" title="Open the Creators List in separate tabs">Creators List</button>
 
     <a href="https://www.amazon.com/vine/vine-items?queue=potluck" class="queue-link">RFY</a>
     <a href="https://www.amazon.com/vine/vine-items?queue=last_chance" class="queue-link">AFA</a>
@@ -482,6 +474,22 @@
     <!-- Dynamic Category Container -->
     <p id="filterStatus" role="status"></p>
     <div id="categories"></div>
+
+    <details class="quick-panel bulk-panel">
+      <summary>Bulk launching (optional)</summary>
+      <div class="hunt-controls">
+    <select id="delay">
+      <option value="5000">5s Delay</option>
+      <option value="7000" selected>7s Delay</option>
+      <option value="10000">10s Delay</option>
+      <option value="random">Random (4–10s)</option>
+    </select>
+
+    <button id="launchAllBtn" class="utility-btn accent-btn" onclick="launchAll(this)" title="Open all searches in separate tabs">Launch All Links</button>
+    <button id="creatorsListBtn" class="utility-btn accent-btn" onclick="launchCreatorsList(this)" title="Open the Creators List in separate tabs">Creators List</button>
+      </div>
+      <p class="muted hunt-note">These buttons open multiple tabs. Hunting Mode opens searches one at a time.</p>
+    </details>
 
     <!-- Deal Sites -->
     <div class="deal-sites-container">
@@ -661,8 +669,55 @@
     const itemUrl = item => 'https://www.amazon.com/vine/vine-items?search=' + encodeURIComponent(safeDecode(item[1]));
     const newItem = (label, query) => [label.trim(), encodeURIComponent((query || label).trim())];
     const unique = list => [...new Map(list.map(item => [itemKey(item), item])).values()];
+    // Layout cleanup applied once to existing local data and older backups.
+    // Keeps user-created terms, pinned searches, history, and category IDs intact.
+    const LAYOUT_REVISION = 1;
+    function cleanupLayout(data) {
+      if (data.layoutRevision >= LAYOUT_REVISION) return data;
+      const cats = data.categories;
+      const originalZero = cats.find(c => c.name === "✨ Zero ETV Focus");
+      const originalBaby = cats.find(c => c.name === "👶 Baby & Kids");
+      const findOrCreate = (id, name) => {
+        let cat = cats.find(c => c.id === id || c.name === name);
+        if (!cat) {
+          let safeId = id;
+          while(cats.some(c => c.id === safeId)) safeId += '-new';
+          cat = {id:safeId, name, items:[]}; cats.push(cat);
+        }
+        return cat;
+      };
+      if (originalZero) {
+        const healthKeys = new Set(['supplements','vitamins','gummies','bandages','brace','massager']);
+        const householdKeys = new Set(['coffee','tea','snacks','ramen','nuts','granola','detergent']);
+        const petKeys = new Set(['pet food','pet treats']);
+        for (const item of originalZero.items) {
+          const key = itemKey(item);
+          if (key === 'diapers') continue;
+          let target;
+          if (healthKeys.has(key)) target = findOrCreate('category-6','🍬 Health & Wellness');
+          else if (householdKeys.has(key)) target = findOrCreate('food-household','🍽️ Food & Household');
+          else if (petKeys.has(key)) target = findOrCreate('category-8','🐾 Pet Care');
+          else if (key === 'reading glasses') target = findOrCreate('category-5','👓 Vision & Eyewear');
+          else target = findOrCreate('category-4','🧔 Grooming & Personal Care');
+          if (!target.items.some(x => itemKey(x) === key)) target.items.push(item);
+        }
+      }
+      data.categories = cats.filter(c => c !== originalZero && c !== originalBaby);
+      const health = data.categories.find(c => c.name === '🍬 Health & Wellness' || c.id === 'category-6');
+      const food = data.categories.find(c => c.name === '🍽️ Food & Household');
+      // Keep the top of the page for primary categories; less-used topics at the bottom.
+      data.categories = data.categories.filter(c => c !== health && c !== food);
+      if (food) data.categories.push(food);
+      if (health) data.categories.push(health);
+      const supplementKeys = new Set(['supplements','vitamins','vitamin','gummies','multivitamins','probiotics','protein']);
+      data.creators = [...data.creators.filter(i => !supplementKeys.has(itemKey(i))), ...data.creators.filter(i => supplementKeys.has(itemKey(i)))];
+      const validIds = new Set(data.categories.map(c => c.id));
+      data.collapsed = data.collapsed.filter(id => validIds.has(id));
+      data.layoutRevision = LAYOUT_REVISION;
+      return data;
+    }
     function defaults() {
-      return {version: 2, categories: Object.entries(defaultCategories).map(([name, items], i) => ({id: 'category-' + i, name, items: clone(items)})), creators: clone(defaultCreators), favorites: [], recent: [], collapsed: [], hunt: null, huntSource: 'creators'};
+      return cleanupLayout({version: 2, categories: Object.entries(defaultCategories).map(([name, items], i) => ({id: 'category-' + i, name, items: clone(items)})), creators: clone(defaultCreators), favorites: [], recent: [], collapsed: [], hunt: null, huntSource: 'creators'});
     }
     function normalizeItems(items, max = 2000) {
       if (!Array.isArray(items) || items.length > max) throw Error('Invalid search list');
@@ -685,7 +740,7 @@
         if (!Number.isInteger(data.hunt.next) || data.hunt.next < 0 || data.hunt.next > items.length) throw Error('Invalid hunt progress');
         hunt = {items, next:data.hunt.next};
       }
-      return {version:2, categories, creators:normalizeItems(data.creators), favorites:unique(normalizeItems(data.favorites)), recent:unique(normalizeItems(data.recent)).slice(0,10), collapsed:Array.isArray(data.collapsed) ? data.collapsed.filter(id => ids.has(id)) : [], hunt, huntSource:typeof data.huntSource === 'string' ? data.huntSource : 'creators'};
+      return cleanupLayout({version:2, layoutRevision:Number.isInteger(data.layoutRevision)?data.layoutRevision:0, categories, creators:normalizeItems(data.creators), favorites:unique(normalizeItems(data.favorites)), recent:unique(normalizeItems(data.recent)).slice(0,10), collapsed:Array.isArray(data.collapsed) ? data.collapsed.filter(id => ids.has(id)) : [], hunt, huntSource:typeof data.huntSource === 'string' ? data.huntSource : 'creators'});
     }
     function loadState() {
       try {
@@ -806,7 +861,7 @@
     }
     function setBulkControls(running) {
       activeLaunch = running;
-      $('launchAllBtn').disabled = running; $('creatorsListBtn').disabled = running; $('stopLaunchingBtn').disabled = !running;
+      $('launchAllBtn').disabled = running; $('creatorsListBtn').disabled = running; $('stopLaunchingBtn').disabled = !running; $('stopLaunchingBtn').hidden = !running;
       $('progressBadge').style.display = running ? 'inline-flex' : 'none';
       document.querySelectorAll('.cat-launch-btn').forEach(b => b.disabled = running || b.textContent.includes('(0)'));
     }
