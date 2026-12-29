@@ -358,6 +358,50 @@
       }
       .floating-edge-link { font-size: 0.8rem; padding: 8px 10px; }
     }
+    [hidden] { display: none !important; }
+    .quick-panel { background: var(--card-bg); border: 1px solid #2e3e52; border-radius: 10px; padding: 12px 16px; margin: 12px 0; text-align: left; }
+    .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .panel-header h2 { color: var(--accent-orange); font-size: 1.08rem; margin: 0; }
+    .muted { color: var(--text-sub); font-size: .82rem; }
+    .quick-links { display: flex; gap: 7px; flex-wrap: wrap; }
+    .utility-btn { border: 1px solid #586c82; border-radius: 6px; background: var(--btn-bg); color: #fff; font-size: .85rem; font-weight: 600; padding: 7px 11px; cursor: pointer; }
+    .utility-btn:hover { background: #4b5d73; }
+    .utility-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .accent-btn { background: var(--accent-orange); color: #111; border-color: var(--accent-orange); }
+    .accent-btn:hover { background: var(--accent-hover); }
+    .hunt-controls, .manage-actions, .editor-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .hunt-note { margin: 8px 0 0; }
+    #huntBar { width: 100%; height: 9px; accent-color: var(--accent-orange); margin-top: 10px; }
+    #huntSource, #editCategory, #editDialog select, #editDialog input { min-width: 0; padding: 8px 10px; border: 1px solid #536b81; border-radius: 6px; background: #19222d; color: white; }
+    .term-pill { display: flex; align-items: stretch; overflow: hidden; border: 1px solid #3c4d61; border-radius: 6px; background: #1a2634; min-width: 0; }
+    .term-pill .link-item { flex: 1 1 auto; max-width: none; border-radius: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+    .links > .term-pill { flex: 1 1 calc(33.333% - 10px); max-width: calc(33.333% - 10px); }
+    .quick-links .term-pill { flex: 0 1 auto; max-width: 100%; }
+    .star-btn { padding: 0 9px; color: #aebccd; background: transparent; border: none; border-left: 1px solid #3c4d61; cursor: pointer; font-size: 1.15rem; }
+    .star-btn[aria-pressed="true"] { color: var(--accent-orange); }
+    .star-btn:hover { color: var(--accent-orange); background: #34485e; }
+    #filterStatus { color: var(--text-sub); text-align: left; font-size: .9rem; margin: 4px 0 8px; }
+    #filterStatus:empty { display: none; }
+    #editDialog { color: white; background: var(--card-bg); border: 1px solid #536b81; border-radius: 12px; width: min(900px, 95vw); max-height: 90vh; padding: 18px; }
+    #editDialog::backdrop { background: rgba(0,0,0,.75); }
+    #editDialog .editor-toolbar { margin: 10px 0; }
+    #editDialog .editor-toolbar input, #editDialog .editor-toolbar select { flex: 1 1 170px; }
+    #editorRows { margin-top: 15px; }
+    .edit-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; align-items: end; gap: 7px; padding: 10px 0; border-top: 1px solid #42556a; }
+    .edit-row label { display: grid; gap: 4px; min-width: 0; color: #d1d5db; font-size: .75rem; }
+    .edit-row input, .edit-row select { width: 100%; }
+    .danger-btn { color: #ffb0b0; border-color: #8d4c4c; }
+    .danger-btn:hover { background: #692e2e; color: #fff; }
+    .category-header:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent-orange); outline-offset: 2px; }
+    @media(max-width:768px) {
+      .links > .term-pill { flex: 1 1 calc(50% - 10px); max-width: calc(50% - 10px); }
+      .controls-bar { flex-wrap: wrap; }
+      .edit-row { grid-template-columns: 1fr 1fr; }
+      .edit-row label:nth-child(3) { grid-column: 1/-1; }
+      .edit-row button { width: 100%; }
+      #editDialog { padding: 12px; }
+    }
+
   </style>
 </head>
 <body>
@@ -393,7 +437,7 @@
 
   <div class="main-container">
     <h1>Amazon Vine Link Launcher</h1>
-    <p class="subtitle">Click a search to open it in this tab. Use your browser’s Back button to return. Bulk launch buttons open separate tabs.</p>
+    <p class="subtitle">Click a search to open it in this tab. Use Back to return, or build a one-at-a-time hunt.</p>
 
     <!-- Search Controls -->
     <div class="search-container">
@@ -402,15 +446,41 @@
         id="searchBox"
         oninput="handleSearchInput(this.value)"
         onkeydown="searchAmazonKey(event)"
-        placeholder="Filter page tags or press Enter to search Amazon Vine...">
+        placeholder="Filter saved searches or press Enter to search Vine...">
       <button type="button" onclick="searchAmazonClick()">Search Vine</button>
     </div>
 
-    <div class="controls-bar">
+    <div class="quick-panel" id="favoritesPanel">
+      <div class="panel-header"><h2>⭐ Favorite Searches</h2><span class="muted">Star a search to pin it here.</span></div>
+      <div class="quick-links" id="favoriteLinks"></div>
+    </div>
+    <div class="quick-panel" id="recentPanel">
+      <div class="panel-header"><h2>🕒 Recent Searches</h2><button class="utility-btn" id="clearRecentBtn" type="button">Clear</button></div>
+      <div class="quick-links" id="recentLinks"></div>
+    </div>
+    <div class="quick-panel" id="huntPanel">
+      <div class="panel-header"><h2>🎯 Hunting Mode</h2><span class="muted" id="huntProgress">No active hunt</span></div>
+      <div class="hunt-controls">
+        <select id="huntSource" aria-label="Hunt search list"></select>
+        <button class="utility-btn accent-btn" id="startHuntBtn">Start Hunt</button>
+        <button class="utility-btn" id="nextHuntBtn" disabled>Next Search →</button>
+        <button class="utility-btn" id="clearHuntBtn" disabled>Clear</button>
+      </div>
+      <progress id="huntBar" value="0" max="1" hidden></progress>
+      <p class="muted hunt-note">Each search opens in this tab. Return with Back, then choose Next Search.</p>
+    </div>
+    <div class="controls-bar" id="listControls">
       <button id="toggleAllBtn" onclick="toggleAllCategories()">Minimize All Categories</button>
+      <div class="manage-actions">
+        <button class="utility-btn" type="button" id="editListsBtn">✏️ Edit Searches</button>
+        <button class="utility-btn" type="button" id="backupBtn">💾 Backup</button>
+        <button class="utility-btn" type="button" id="restoreBtn">Restore</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      </div>
     </div>
 
     <!-- Dynamic Category Container -->
+    <p id="filterStatus" role="status"></p>
     <div id="categories"></div>
 
     <!-- Deal Sites -->
@@ -428,152 +498,23 @@
     </div>
   </div>
 
-  <div id="infoMessage" class="info-message"></div>
+  <dialog id="editDialog" aria-labelledby="editTitle">
+    <div class="panel-header"><h2 id="editTitle">Edit Search Lists</h2><button class="utility-btn" id="closeEditorBtn" type="button">Done</button></div>
+    <p class="muted">Choose a category (or the Creators List). Changes are saved in this browser.</p>
+    <div class="editor-toolbar">
+      <label for="editCategory">List</label><select id="editCategory"></select>
+      <button type="button" class="utility-btn" id="renameCategoryBtn">Rename</button>
+      <button type="button" class="utility-btn danger-btn" id="deleteCategoryBtn">Delete Category</button>
+    </div>
+    <form id="addCategoryForm" class="editor-toolbar"><input id="newCategory" placeholder="New category name" aria-label="New category name" maxlength="100" required><button class="utility-btn" type="submit">+ Category</button></form>
+    <form id="addSearchForm" class="editor-toolbar"><input id="newSearchLabel" placeholder="New search name" aria-label="New search name" maxlength="160" required><input id="newSearchTerm" placeholder="Search term (optional)" aria-label="New search term" maxlength="200"><button class="utility-btn accent-btn" type="submit">+ Search</button></form>
+    <p id="editorMessage" role="status" class="muted"></p>
+    <div id="editorRows"></div>
+  </dialog>
+  <div id="infoMessage" class="info-message" role="status"></div>
 
   <script>
-    let pendingTimeouts = [];
-    let currentActiveLauncher = null;
-
-    const launchAllButton = document.getElementById('launchAllBtn');
-    const stopLaunchingButton = document.getElementById('stopLaunchingBtn');
-    const creatorsListButton = document.getElementById('creatorsListBtn');
-    const toggleAllButton = document.getElementById('toggleAllBtn');
-    const infoMessageElement = document.getElementById('infoMessage');
-    const container = document.getElementById('categories');
-    const progressBadge = document.getElementById('progressBadge');
-
-    function showInfoMessage(msg, duration = 3000) {
-      infoMessageElement.textContent = msg;
-      infoMessageElement.style.display = 'block';
-      setTimeout(() => infoMessageElement.style.display = 'none', duration);
-    }
-
-    // Filter local page tags as user types
-    function handleSearchInput(val) {
-      const query = val.toLowerCase().trim();
-      const links = document.querySelectorAll('.link-item');
-
-      links.forEach(link => {
-        if (query && link.textContent.toLowerCase().includes(query)) {
-          link.classList.add('highlight');
-        } else {
-          link.classList.remove('highlight');
-        }
-      });
-    }
-
-    function searchAmazonKey(e) {
-      if (e.key === 'Enter') searchAmazonClick();
-    }
-
-    function searchAmazonClick() {
-      const term = document.getElementById('searchBox').value.trim();
-      if (!term) return showInfoMessage("Please enter a search term.", 2000);
-      const encoded = encodeURIComponent(term);
-      window.location.assign(`https://www.amazon.com/vine/vine-items?search=${encoded}`);
-      showInfoMessage(`Searching Amazon Vine for "${term}"...`);
-    }
-
-    function getDelayValue() {
-      const v = document.getElementById('delay').value;
-      if (v === 'random') return Math.floor(Math.random() * (10000 - 4000 + 1)) + 4000;
-      return parseInt(v, 10);
-    }
-
-    // Core Tab Launcher with Visual Counter
-    function launchItems(items, prefix, elem, fixedDelay = null) {
-      if (currentActiveLauncher && currentActiveLauncher !== elem) {
-        return showInfoMessage('Another launch sequence is active. Please stop it first.', 4000);
-      }
-
-      stopLaunching();
-      currentActiveLauncher = elem;
-      stopLaunchingButton.disabled = false;
-      launchAllButton.disabled = true;
-      creatorsListButton.disabled = true;
-
-      showInfoMessage(`${prefix}...`);
-      progressBadge.style.display = 'inline-flex';
-
-      let total = items.length;
-      let done = 0;
-      let delaySum = 0;
-
-      if (total === 0) {
-        resetLaunchButtons();
-        return showInfoMessage('No items to launch.', 2000);
-      }
-
-      progressBadge.textContent = `Launching 0 / ${total}`;
-
-      items.forEach(([_, slug], index) => {
-        const url = `https://www.amazon.com/vine/vine-items?search=${slug}`;
-        const d = fixedDelay !== null ? fixedDelay : getDelayValue();
-
-        const id = setTimeout(() => {
-          const win = window.open(url, '_blank');
-          if (!win) {
-            showInfoMessage('Popup blocked! Please allow popups for this site.', 5000);
-          }
-          done++;
-          progressBadge.textContent = `Launching ${done} / ${total}`;
-
-          pendingTimeouts = pendingTimeouts.filter(x => x !== id);
-
-          if (done === total) {
-            setTimeout(() => {
-              if (pendingTimeouts.length === 0) {
-                resetLaunchButtons();
-                showInfoMessage('All tabs launched!', 3000);
-              }
-            }, 500);
-          }
-        }, delaySum);
-
-        pendingTimeouts.push(id);
-        delaySum += d;
-      });
-    }
-
-    function resetLaunchButtons() {
-      pendingTimeouts.forEach(clearTimeout);
-      pendingTimeouts = [];
-      launchAllButton.disabled = false;
-      creatorsListButton.disabled = false;
-      stopLaunchingButton.disabled = true;
-      progressBadge.style.display = 'none';
-      currentActiveLauncher = null;
-    }
-
-    function stopLaunching() {
-      if (pendingTimeouts.length) showInfoMessage('Tab launching stopped!', 2000);
-      resetLaunchButtons();
-    }
-
-    function launchAll(btn) {
-      const all = Object.values(categories).flat();
-      launchItems(all, 'Launching all stored links', btn);
-    }
-
-    function launchCreatorsList(btn) {
-      launchItems(creatorsListItems, 'Launching Creators List', btn, 8000);
-    }
-
-    function toggleAllCategories() {
-      stopLaunching();
-      const all = document.querySelectorAll('.category');
-      const anyExpanded = Array.from(all).some(d => d.classList.contains('expanded'));
-
-      all.forEach(d => {
-        if (anyExpanded) d.classList.remove('expanded');
-        else d.classList.add('expanded');
-      });
-
-      toggleAllButton.textContent = anyExpanded ? 'Expand All Categories' : 'Minimize All Categories';
-    }
-
-    // Categories Dataset
-    const categories = {
+    const defaultCategories = {
       "✨ Zero ETV Focus": [
         ["Supplements","Supplements"],["Vitamins","Vitamins"],["Gummies","Gummies"],
         ["Shampoo","Shampoo"],["Conditioner","Conditioner"],["Lotion","Lotion"],
@@ -586,19 +527,22 @@
         ["Wipes","Wipes"],["Lubricant","Lubricant"],["Massager","Massager"]
       ],
       "🚗 Automotive & Powersports": [
+        ["Camry 2007","Camry%202007"],
         ["Camry 2011","Camry%202011"],
+        ["RAV4 2013","RAV4%202013"],
         ["RAV4 2018","RAV4%202018"],
-        ["RAV4 2016","RAV4%202016"],
         ["RAV4","RAV4"],
-        ["CR-V 2026","CR-V%202026"],
-        ["CRV 2026","CRV%202026"],
         ["CR-V 2007","CR-V%202007"],
         ["CRV 2007","CRV%202007"],
+        ["CR-V 2011","CR-V%202011"],
+        ["CRV 2011","CRV%202011"],
+        ["Chevy Express 2003","Chevy%20Express%202003"],
+        ["Chevy Express 2014","Chevy%20Express%202014"],
         ["Express 1500","Express%201500"],
         ["Dash Cam","Dash%20cam"],
         ["Dashcam","Dashcam"],
         ["Wiper","Wiper"],["Relay Switch","Relay%20switch"],
-        ["Sportsman 570","Sportsman%20570"],["NHX110","NHX110"],
+        ["Sportsman 570","Sportsman%20570"],["Honda Elite 110","Honda%20Elite%20110"],["NHX110","NHX110"],
         ["Phone Holder","Phone%20holder"],["Car Organizer","Car%20Organizer"],
         ["TPMS","TPMS"],["Tire Gauge","Tire%20Gauge"],
         ["Jump Starter Cable","Jump%20Starter%20Cable"],["Car Cover","Car%20Cover"],
@@ -670,20 +614,23 @@
       ]
     };
 
-    const creatorsListItems = [
-      ["Camry 2011","Camry%202011"],
+    const defaultCreators = [
+      ["Camry 2007","Camry%202007"],
+        ["Camry 2011","Camry%202011"],
+        ["RAV4 2013","RAV4%202013"],
         ["RAV4 2018","RAV4%202018"],
-        ["RAV4 2016","RAV4%202016"],
         ["RAV4","RAV4"],
-      ["CR-V 2026","CR-V%202026"],
-      ["CRV 2026","CRV%202026"],
-      ["CR-V 2007","CR-V%202007"],
-      ["CRV 2007","CRV%202007"],
-      ["Express 1500","Express%201500"],
+        ["CR-V 2007","CR-V%202007"],
+        ["CRV 2007","CRV%202007"],
+        ["CR-V 2011","CR-V%202011"],
+        ["CRV 2011","CRV%202011"],
+        ["Chevy Express 2003","Chevy%20Express%202003"],
+        ["Chevy Express 2014","Chevy%20Express%202014"],
+        ["Express 1500","Express%201500"],
       ["Dash Cam","Dash%20cam"],
       ["Dashcam","Dashcam"],
       ["Wiper","Wiper"],["Relay Switch","Relay%20switch"],
-      ["Sportsman 570","Sportsman%20570"],["NHX110","NHX110"],
+      ["Sportsman 570","Sportsman%20570"],["Honda Elite 110","Honda%20Elite%20110"],["NHX110","NHX110"],
       ["Phone Holder","Phone%20holder"],["Tool","Tool"],["Makita","Makita"],
       ["Tool Kit","Tool%20kit"],["Socket Set","Socket%20set"],["Smart Plug","Smart%20plug"],
       ["IP68","IP68"],["Wireless","Wireless"],["Google Pixel 10 XL","Google%20Pixel%2010%20XL"],
@@ -699,52 +646,321 @@
       ["Seed","Seed"],["Pool","Pool"]
     ];
 
-    // Render Categories & Actions
-    Object.entries(categories).forEach(([title, items]) => {
-      const catDiv = document.createElement('div');
-      catDiv.className = 'category expanded';
 
-      const headerDiv = document.createElement('div');
-      headerDiv.className = 'category-header';
-
-      const h3 = document.createElement('h3');
-      h3.innerHTML = `<span class="arrow">▶</span> ${title}`;
-
-      const actionsDiv = document.createElement('div');
-      actionsDiv.className = 'category-actions';
-
-      const launchBtn = document.createElement('button');
-      launchBtn.className = 'cat-launch-btn';
-      launchBtn.title = 'Open this category in separate tabs';
-      launchBtn.textContent = `🚀 Launch (${items.length})`;
-      launchBtn.onclick = (e) => {
-        e.stopPropagation();
-        launchItems(items, `Launching ${title}`, launchBtn);
-      };
-
-      actionsDiv.appendChild(launchBtn);
-      headerDiv.appendChild(h3);
-      headerDiv.appendChild(actionsDiv);
-
-      headerDiv.onclick = () => {
-        catDiv.classList.toggle('expanded');
-      };
-
-      catDiv.appendChild(headerDiv);
-
-      const linksDiv = document.createElement('div');
-      linksDiv.className = 'links';
-
-      items.forEach(([lbl, slug]) => {
-        const a = document.createElement('a');
-        a.href = `https://www.amazon.com/vine/vine-items?search=${slug}`;        a.className = 'link-item';
-        a.textContent = lbl;
-        linksDiv.appendChild(a);
+    const $ = id => document.getElementById(id);
+    const STORAGE_KEY = 'brads-vine-launcher-v2';
+    const CREATOR = '__creators__';
+    const clone = x => JSON.parse(JSON.stringify(x));
+    let storageAvailable = true;
+    let selectedEditList = '';
+    let pendingTimeouts = [];
+    let activeLaunch = false;
+    let toastTimer;
+    const safeDecode = s => { try { return decodeURIComponent(s); } catch { return s; } };
+    const itemKey = item => safeDecode(item[1]).trim().toLowerCase();
+    const itemUrl = item => 'https://www.amazon.com/vine/vine-items?search=' + encodeURIComponent(safeDecode(item[1]));
+    const newItem = (label, query) => [label.trim(), encodeURIComponent((query || label).trim())];
+    const unique = list => [...new Map(list.map(item => [itemKey(item), item])).values()];
+    function defaults() {
+      return {version: 2, categories: Object.entries(defaultCategories).map(([name, items], i) => ({id: 'category-' + i, name, items: clone(items)})), creators: clone(defaultCreators), favorites: [], recent: [], collapsed: [], hunt: null, huntSource: 'creators'};
+    }
+    function normalizeItems(items, max = 2000) {
+      if (!Array.isArray(items) || items.length > max) throw Error('Invalid search list');
+      return items.map(item => {
+        if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== 'string' || typeof item[1] !== 'string' || !item[0].trim() || !item[1].trim() || item[0].length > 160 || item[1].length > 2400) throw Error('Invalid search term');
+        return [item[0].trim(), encodeURIComponent(safeDecode(item[1]).trim())];
       });
+    }
+    function normalizeState(data) {
+      if (!data || data.version !== 2 || !Array.isArray(data.categories) || data.categories.length > 100) throw Error('This is not a launcher backup.');
+      const ids = new Set();
+      const categories = data.categories.map(c => {
+        if (!c || typeof c.id !== 'string' || !/^[a-z0-9-]{1,80}$/i.test(c.id) || ids.has(c.id) || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 100) throw Error('Invalid category');
+        ids.add(c.id);
+        return {id:c.id, name:c.name.trim(), items:normalizeItems(c.items)};
+      });
+      let hunt = null;
+      if (data.hunt) {
+        const items = normalizeItems(data.hunt.items);
+        if (!Number.isInteger(data.hunt.next) || data.hunt.next < 0 || data.hunt.next > items.length) throw Error('Invalid hunt progress');
+        hunt = {items, next:data.hunt.next};
+      }
+      return {version:2, categories, creators:normalizeItems(data.creators), favorites:unique(normalizeItems(data.favorites)), recent:unique(normalizeItems(data.recent)).slice(0,10), collapsed:Array.isArray(data.collapsed) ? data.collapsed.filter(id => ids.has(id)) : [], hunt, huntSource:typeof data.huntSource === 'string' ? data.huntSource : 'creators'};
+    }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? normalizeState(JSON.parse(raw)) : defaults();
+      } catch (e) { storageAvailable = false; return defaults(); }
+    }
+    let state = loadState();
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); storageAvailable = true; }
+      catch (e) { storageAvailable = false; showInfoMessage('Browser storage unavailable. Export a backup to keep your changes.', 6000); }
+    }
+    function showInfoMessage(msg, duration = 3000) {
+      clearTimeout(toastTimer);
+      $('infoMessage').textContent = msg;
+      if ($('editDialog').open) $('editorMessage').textContent = msg;
+      $('infoMessage').style.display = 'block';
+      toastTimer = setTimeout(() => $('infoMessage').style.display = 'none', duration);
+    }
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function button(text, cls, handler) {
+      const b = el('button', cls, text);
+      b.type = 'button'; b.addEventListener('click', handler); return b;
+    }
+    function option(value, label) {
+      const o = el('option', '', label); o.value = value; return o;
+    }
+    function isFavorite(item) { return state.favorites.some(i => itemKey(i) === itemKey(item)); }
+    function toggleFavorite(item) {
+      const key = itemKey(item);
+      if (isFavorite(item)) state.favorites = state.favorites.filter(i => itemKey(i) !== key);
+      else state.favorites.push(clone(item));
+      save(); renderQuick(); renderCategories();
+    }
+    function recordSearch(item) {
+      state.recent = [clone(item), ...state.recent.filter(i => itemKey(i) !== itemKey(item))].slice(0, 10);
+      save();
+    }
+    function makePill(item) {
+      const wrapper = el('span','term-pill');
+      const a = el('a','link-item',item[0]); a.href = itemUrl(item);
+      a.addEventListener('click', () => { recordSearch(item); setTimeout(renderQuick,0); });
+      a.addEventListener('auxclick', e => { if (e.button === 1) { recordSearch(item); setTimeout(renderQuick,0); } });
+      const starred = isFavorite(item);
+      const star = button(starred ? '★' : '☆','star-btn',() => toggleFavorite(item));
+      star.setAttribute('aria-pressed', String(starred)); star.setAttribute('aria-label', (starred ? 'Unpin ' : 'Pin ') + item[0]); star.title = star.getAttribute('aria-label');
+      wrapper.append(a,star); return wrapper;
+    }
+    function renderQuick() {
+      for (const [id, items, empty] of [['favoriteLinks',state.favorites,'No favorites yet. Star any search below.'],['recentLinks',state.recent,'Your last 10 searches will appear here.']]) {
+        const box = $(id); box.replaceChildren();
+        if (!items.length) box.append(el('span','muted',empty)); else for (const item of items) box.append(makePill(item));
+      }
+      $('clearRecentBtn').disabled = !state.recent.length;
+    }
+    function handleSearchInput(val) {
+      try { sessionStorage.setItem(STORAGE_KEY + '-filter', val); } catch {}
+      renderCategories();
+    }
+    function searchAmazonKey(event) { if (event.key === 'Enter') { event.preventDefault(); searchAmazonClick(); } }
+    function searchAmazonClick() {
+      const term = $('searchBox').value.trim();
+      if (!term) return showInfoMessage('Please enter a search term.', 2000);
+      openItem(newItem(term, term));
+    }
+    function openItem(item) { recordSearch(item); window.location.assign(itemUrl(item)); }
+    function renderCategories() {
+      const query = $('searchBox').value.trim().toLowerCase();
+      for (const id of ['favoritesPanel','recentPanel','huntPanel']) $(id).hidden=Boolean(query);
+      const container = $('categories'); container.replaceChildren();
+      let count = 0;
+      for (const cat of state.categories) {
+        const matched = query ? cat.items.filter(i => (cat.name + ' ' + i[0] + ' ' + safeDecode(i[1])).toLowerCase().includes(query)) : cat.items;
+        if (query && !matched.length) continue;
+        count += matched.length;
+        const expanded = query || !state.collapsed.includes(cat.id);
+        const div = el('div','category'+(expanded?' expanded':''));
+        const header = el('div','category-header');
+        const h3 = el('h3'); h3.append(el('span','arrow','▶'),document.createTextNode(' '+cat.name));
+        header.setAttribute('role','button'); header.tabIndex = 0; header.setAttribute('aria-expanded',String(Boolean(expanded)));
+        function toggle() {
+          const closed = div.classList.toggle('expanded') === false;
+          if (!query) { state.collapsed = closed ? [...new Set([...state.collapsed,cat.id])] : state.collapsed.filter(x=>x!==cat.id); save(); updateToggleButton(); }
+          header.setAttribute('aria-expanded', String(!closed));
+        }
+        header.onclick = toggle; header.onkeydown = e => { if (e.target === header && ['Enter',' '].includes(e.key)) { e.preventDefault(); toggle(); } };
+        const actions = el('div','category-actions');
+        const launch = button('🚀 Launch ('+matched.length+')','cat-launch-btn',e=>{e.stopPropagation(); launchItems(matched,'Launching '+cat.name);});
+        launch.title='Open these searches in separate tabs'; launch.disabled = !matched.length || activeLaunch;
+        actions.append(launch); header.append(h3,actions);
+        const links = el('div','links');
+        for (const item of matched) links.append(makePill(item));
+        if (!matched.length) links.append(el('span','muted','No searches yet. Use Edit Searches to add one.'));
+        div.append(header,links); container.append(div);
+      }
+      $('filterStatus').textContent = query ? (count ? count+' matching searches' : 'No saved searches match. Press Enter to search Vine.') : '';
+      $('toggleAllBtn').disabled = !!query || !state.categories.length;
+      updateToggleButton();
+    }
+    function updateToggleButton() {
+      $('toggleAllBtn').textContent = state.categories.some(c=>!state.collapsed.includes(c.id)) ? 'Minimize All Categories' : 'Expand All Categories';
+    }
+    function toggleAllCategories() {
+      if ($('searchBox').value.trim()) return;
+      state.collapsed = state.categories.some(c=>!state.collapsed.includes(c.id)) ? state.categories.map(c=>c.id) : [];
+      save(); renderCategories();
+    }
 
-      catDiv.appendChild(linksDiv);
-      container.appendChild(catDiv);
-    });
+    // Explicit bulk launches still use separate tabs. One-at-a-time hunting uses the current tab.
+    function getDelayValue() {
+      const v = $('delay').value;
+      return v === 'random' ? Math.floor(Math.random()*6001)+4000 : parseInt(v,10);
+    }
+    function setBulkControls(running) {
+      activeLaunch = running;
+      $('launchAllBtn').disabled = running; $('creatorsListBtn').disabled = running; $('stopLaunchingBtn').disabled = !running;
+      $('progressBadge').style.display = running ? 'inline-flex' : 'none';
+      document.querySelectorAll('.cat-launch-btn').forEach(b => b.disabled = running || b.textContent.includes('(0)'));
+    }
+    function stopLaunching(notify=true) {
+      const wasActive = activeLaunch;
+      pendingTimeouts.forEach(clearTimeout); pendingTimeouts = []; setBulkControls(false);
+      if (wasActive && notify) showInfoMessage('Tab launching stopped.');
+    }
+    function launchItems(items, prefix, fixedDelay = null) {
+      if (activeLaunch) return showInfoMessage('Please stop the current launch first.');
+      if (!items.length) return showInfoMessage('No searches to launch.');
+      setBulkControls(true); let delaySum = 0; let done = 0; let blocked=0;
+      $('progressBadge').textContent='Launching 0 / '+items.length;
+      showInfoMessage(prefix+'…');
+      items.forEach((item,index) => {
+        const fire = () => {
+          const win = window.open(itemUrl(item),'_blank');
+          if (!win) blocked++; else try {win.opener=null;}catch{}
+          done++; $('progressBadge').textContent='Launching '+done+' / '+items.length;
+          if (done === items.length) { stopLaunching(false); showInfoMessage(blocked ? blocked+' popups blocked. Check browser popup permissions.' : 'All tabs launched!',5000); }
+        };
+        if (index === 0) fire(); else pendingTimeouts.push(setTimeout(fire,delaySum));
+        delaySum += fixedDelay ?? getDelayValue();
+      });
+    }
+    function launchAll() { launchItems(state.categories.flatMap(c=>c.items),'Launching all stored links'); }
+    function launchCreatorsList() { launchItems(state.creators,'Launching Creators List',8000); }
+
+    function renderHunt() {
+      const select = $('huntSource'); select.replaceChildren(option('favorites','Favorite Searches'),option('creators','Creators List'),option('all','All Searches'));
+      for (const c of state.categories) select.append(option(c.id,c.name));
+      if (![...select.options].some(x=>x.value===state.huntSource)) state.huntSource='creators';
+      select.value=state.huntSource;
+      const h=state.hunt;
+      $('nextHuntBtn').disabled=!h || h.next>=h.items.length;
+      $('clearHuntBtn').disabled=!h;
+      $('startHuntBtn').textContent=h?'Start New Hunt':'Start Hunt';
+      $('huntBar').hidden=!h;
+      $('huntBar').max=h?Math.max(1,h.items.length):1;
+      $('huntBar').value=h?h.next:0;
+      $('huntProgress').textContent=!h?'No active hunt':h.next===h.items.length?'Hunt complete · '+h.items.length+' searches':h.next+' / '+h.items.length+' opened · Next: '+h.items[h.next][0];
+    }
+    function huntPool() {
+      const sel=$('huntSource').value;
+      if(sel==='favorites')return state.favorites;
+      if(sel==='creators')return state.creators;
+      if(sel==='all')return state.categories.flatMap(c=>c.items);
+      return state.categories.find(c=>c.id===sel)?.items || [];
+    }
+    function startHunt() {
+      const items=unique(huntPool().map(clone));
+      if(!items.length)return showInfoMessage('This list is empty.');
+      if(state.hunt && state.hunt.next<state.hunt.items.length&&!confirm('Replace your current hunt?'))return;
+      state.hunt={items,next:0}; save(); huntNext();
+    }
+    function huntNext() {
+      const h=state.hunt; if(!h||h.next>=h.items.length)return;
+      const item=h.items[h.next++]; save(); renderHunt(); openItem(item);
+    }
+
+    function getEditList(id) { return id===CREATOR ? {id:CREATOR,name:'Creators List',items:state.creators}:state.categories.find(c=>c.id===id); }
+    function allLists() { return [...state.categories,{id:CREATOR,name:'Creators List',items:state.creators}]; }
+    function saveAndRender(editId=selectedEditList) { selectedEditList=editId; save(); renderAll(); if($('editDialog').open)renderEditor(); }
+    function renderEditor() {
+      $('editorMessage').textContent='';
+      const select=$('editCategory'); const lists=allLists();
+      if(!lists.some(c=>c.id===selectedEditList)) selectedEditList=lists[0].id;
+      select.replaceChildren(...lists.map(c=>option(c.id,c.name))); select.value=selectedEditList;
+      $('renameCategoryBtn').disabled=selectedEditList===CREATOR;
+      $('deleteCategoryBtn').disabled=selectedEditList===CREATOR;
+      const list=getEditList(selectedEditList), rows=$('editorRows'); rows.replaceChildren();
+      if(!list.items.length) rows.append(el('p','muted','Empty list — add a search above.'));
+      list.items.forEach((item,index)=>{
+        const row=el('div','edit-row');
+        const labelField=el('input'); labelField.value=item[0]; labelField.maxLength=160; labelField.setAttribute('aria-label','Search name '+(index+1));
+        const queryField=el('input'); queryField.value=safeDecode(item[1]); queryField.maxLength=200; queryField.setAttribute('aria-label','Search term '+(index+1));
+        const move=el('select'); move.setAttribute('aria-label','Move to list '+(index+1)); move.append(...lists.map(c=>option(c.id,c.name))); move.value=list.id;
+        function field(title,input){const x=el('label','',title);x.append(input);return x;}
+        const saveBtn=button('Save','utility-btn accent-btn',()=>{
+          if(!labelField.value.trim()||!queryField.value.trim())return showInfoMessage('Enter both a name and search term.');
+          const changed=newItem(labelField.value,queryField.value);
+          const target=getEditList(move.value);
+          if(target.items.some((x,i)=>itemKey(x)===itemKey(changed)&&(target.id!==list.id||i!==index)))return showInfoMessage('That search already exists in the destination list.');
+          const oldKey=itemKey(item);
+          if(target.id===list.id)list.items[index]=changed;
+          else {list.items.splice(index,1);target.items.push(changed);}
+          if(state.favorites.some(x=>itemKey(x)===oldKey))state.favorites=unique(state.favorites.map(x=>itemKey(x)===oldKey?clone(changed):x));
+          saveAndRender(list.id);showInfoMessage('Search saved.');
+        });
+        const removeBtn=button('Delete','utility-btn danger-btn',()=>{
+          if(!confirm('Delete "'+item[0]+'" from '+list.name+'?'))return;
+          list.items.splice(index,1);
+          if(!allLists().some(c=>c.items.some(x=>itemKey(x)===itemKey(item))))state.favorites=state.favorites.filter(x=>itemKey(x)!==itemKey(item));
+          saveAndRender(list.id);
+        });
+        row.append(field('Display name',labelField),field('Vine search',queryField),field('Move to',move),saveBtn,removeBtn);rows.append(row);
+      });
+    }
+    function addCategory(event) {
+      event.preventDefault(); const name=$('newCategory').value.trim();if(!name)return;
+      if(allLists().some(c=>c.name.toLowerCase()===name.toLowerCase()))return showInfoMessage('A list with that name already exists.');
+      if(state.categories.length>=100)return showInfoMessage('Category limit reached.');
+      const id='cat-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+      state.categories.push({id,name,items:[]});$('newCategory').value='';saveAndRender(id);
+    }
+    function addSearch(event) {
+      event.preventDefault(); const list=getEditList(selectedEditList);const label=$('newSearchLabel').value.trim();const query=$('newSearchTerm').value.trim()||label;
+      if(!label||!query)return;
+      const item=newItem(label,query);
+      if(list.items.some(x=>itemKey(x)===itemKey(item)))return showInfoMessage('That search is already in this list.');
+      if(list.items.length>=2000)return showInfoMessage('Search limit reached.');
+      list.items.push(item);$('newSearchLabel').value='';$('newSearchTerm').value='';saveAndRender(list.id);
+    }
+    function renameCategory() {
+      const list=getEditList(selectedEditList); if(!list||list.id===CREATOR)return;
+      const input=prompt('Category name:',list.name);if(input===null)return;const name=input.trim();
+      if(!name||name.length>100||allLists().some(c=>c.id!==list.id&&c.name.toLowerCase()===name.toLowerCase()))return showInfoMessage('Choose a unique category name (1–100 characters).');
+      list.name=name;saveAndRender(list.id);
+    }
+    function deleteCategory() {
+      const list=getEditList(selectedEditList);if(!list||list.id===CREATOR)return;
+      if(!confirm('Delete '+list.name+' and its '+list.items.length+' searches? Favorites will remain pinned.'))return;
+      state.categories=state.categories.filter(c=>c.id!==list.id);state.collapsed=state.collapsed.filter(id=>id!==list.id);saveAndRender('');
+    }
+    function exportBackup() {
+      const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob); const a=el('a');a.href=url;a.download='vine-launcher-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);showInfoMessage('Backup ready.');
+    }
+    async function restoreBackup(event) {
+      const file=event.target.files[0];event.target.value='';if(!file)return;
+      try{
+        if(file.size>5_000_000)throw Error('Backup is too large.');
+        const incoming=normalizeState(JSON.parse(await file.text()));
+        if(!confirm('Replace your current search lists, favorites, recent searches and hunt with this backup?'))return;
+        stopLaunching(false);state=incoming;saveAndRender('');showInfoMessage('Backup restored.');
+      }catch(e){showInfoMessage('Could not restore backup: '+e.message,6000);}
+    }
+    function renderAll(){renderQuick();renderHunt();renderCategories();}
+    $('clearRecentBtn').onclick=()=>{state.recent=[];save();renderQuick();};
+    $('huntSource').onchange=()=>{state.huntSource=$('huntSource').value;save();};
+    $('startHuntBtn').onclick=startHunt;$('nextHuntBtn').onclick=huntNext;
+    $('clearHuntBtn').onclick=()=>{state.hunt=null;save();renderHunt();};
+    $('editListsBtn').onclick=()=>{renderEditor();$('editDialog').showModal();};
+    $('closeEditorBtn').onclick=()=>$('editDialog').close();
+    $('editCategory').onchange=()=>{selectedEditList=$('editCategory').value;renderEditor();};
+    $('addCategoryForm').onsubmit=addCategory;$('addSearchForm').onsubmit=addSearch;
+    $('renameCategoryBtn').onclick=renameCategory;$('deleteCategoryBtn').onclick=deleteCategory;
+    $('backupBtn').onclick=exportBackup;$('restoreBtn').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=restoreBackup;
+    try{$('searchBox').value=sessionStorage.getItem(STORAGE_KEY+'-filter')||'';}catch{}
+    renderAll();
+    if(!storageAvailable)showInfoMessage('Browser storage could not be read. Use Backup to preserve changes.',6000);
+    window.addEventListener('pageshow',e=>{if(e.persisted){state=loadState();renderAll();}});
+    window.addEventListener('storage',e=>{if(e.key===STORAGE_KEY){state=loadState();renderAll();if($('editDialog').open)renderEditor();}});
+
   </script>
 </body>
 </html>
